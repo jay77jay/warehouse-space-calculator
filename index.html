@@ -1,0 +1,1251 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>佔倉空間計算工具</title>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+  :root{
+    --primary:#2563eb; --primary-dark:#1d4ed8; --bg:#f5f7fa; --card:#ffffff;
+    --border:#e2e8f0; --text:#1e293b; --muted:#64748b; --danger:#dc2626;
+    --warn-bg:#fff7ed; --warn-border:#fdba74; --ok-bg:#f0fdf4;
+  }
+  *{box-sizing:border-box;}
+  body{font-family:"Microsoft JhengHei","PingFang TC",-apple-system,sans-serif;background:var(--bg);color:var(--text);margin:0;padding:24px;}
+  h1{font-size:22px;margin:0 0 4px;}
+  .subtitle{color:var(--muted);font-size:13px;margin-bottom:20px;}
+  .tabs{display:flex;gap:4px;margin-bottom:16px;border-bottom:2px solid var(--border);}
+  .tab-btn{padding:10px 20px;border:none;background:none;cursor:pointer;font-size:14px;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-2px;border-radius:0;}
+  .tab-btn:hover{background:none;color:var(--primary);}
+  .tab-btn.active{color:var(--primary);border-bottom-color:var(--primary);font-weight:600;}
+  .tab-panel{display:none;}
+  .tab-panel.active{display:block;}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:18px;margin-bottom:16px;}
+  .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;}
+  select,input[type=text],input[type=number],input[type=search]{padding:7px 10px;border:1px solid var(--border);border-radius:6px;font-size:14px;}
+  button{padding:8px 16px;border:none;border-radius:6px;background:var(--primary);color:#fff;font-size:14px;cursor:pointer;}
+  button:hover{background:var(--primary-dark);}
+  button:disabled{background:#cbd5e1;cursor:not-allowed;}
+  button.secondary{background:#fff;color:var(--primary);border:1px solid var(--primary);}
+  button.secondary:hover{background:#eff6ff;}
+  button.danger{background:#fff;color:var(--danger);border:1px solid var(--danger);}
+  button.danger:hover{background:#fef2f2;}
+  button.small{padding:4px 10px;font-size:12px;white-space:nowrap;}
+  button.link{background:none;color:var(--muted);padding:4px 8px;font-size:13px;}
+  button.link:hover{color:var(--text);background:none;}
+  table{width:100%;border-collapse:collapse;font-size:13px;}
+  th,td{border:1px solid var(--border);padding:8px 10px;text-align:left;vertical-align:top;}
+  th{background:#f1f5f9;font-weight:600;}
+  td input{width:100%;border:1px solid transparent;background:transparent;padding:4px;font-size:13px;}
+  td input:focus{border-color:var(--primary);background:#fff;}
+  td input:disabled{background:#f1f5f9;color:#b3bcc9;}
+  td select{width:100%;border:1px solid var(--border);border-radius:4px;padding:4px;font-size:13px;background:#fff;}
+  .num-col{width:96px;}
+  .sku-col{width:220px;}
+  .muted{color:var(--muted);font-size:12px;}
+  .badge{display:inline-block;padding:2px 8px;border-radius:10px;font-size:12px;font-weight:600;}
+  .badge-ok{background:var(--ok-bg);color:#16a34a;}
+  .badge-warn{background:var(--warn-bg);color:#c2410c;}
+  details{margin-top:10px;border:1px solid var(--border);border-radius:8px;padding:0;overflow:hidden;background:#fff;}
+  details summary{cursor:pointer;padding:12px 16px;background:#f8fafc;font-weight:600;font-size:14px;list-style:none;display:flex;justify-content:space-between;align-items:center;}
+  details summary::-webkit-details-marker{display:none;}
+  details summary::before{content:'▸';margin-right:8px;color:var(--muted);}
+  details[open] summary::before{content:'▾';}
+  details[open] summary{border-bottom:1px solid var(--border);}
+  details summary > span:first-child{flex:1;}
+  details .content{padding:14px 16px;}
+  .warn-box{background:var(--warn-bg);border:1px solid var(--warn-border);border-radius:8px;padding:12px 16px;font-size:13px;margin-top:10px;}
+  .info-box{background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:12px 16px;font-size:13px;margin-bottom:16px;}
+  .summary-table td.pallet-num{font-weight:700;font-size:15px;color:var(--primary-dark);}
+  .unconfigured-list{font-size:13px;color:var(--muted);line-height:1.8;}
+  .file-input-wrap{border:2px dashed var(--border);border-radius:10px;padding:24px;text-align:center;background:#fafbfc;}
+  .file-input-wrap.dragover{border-color:var(--primary);background:#eff6ff;}
+  #resultsArea{margin-top:20px;}
+  .footer-actions{display:flex;gap:10px;margin-top:16px;}
+  .toast{position:fixed;bottom:24px;right:24px;background:#1e293b;color:#fff;padding:10px 18px;border-radius:8px;font-size:13px;opacity:0;transition:opacity .3s;pointer-events:none;z-index:50;}
+  .toast.show{opacity:1;}
+
+  /* 步驟提示 */
+  .steps{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px;margin-bottom:16px;}
+  .step{background:#fff;border:1px solid var(--border);border-radius:20px;padding:6px 14px;}
+  .step b{color:var(--primary);margin-right:4px;}
+  .step-arrow{color:var(--muted);}
+  .steps .autosave-note{margin-left:auto;color:#16a34a;font-size:12px;}
+
+  /* 自動儲存狀態 */
+  .save-status{font-size:12px;color:#16a34a;transition:opacity .4s;}
+  .save-status.flash{animation:flash 1s;}
+  @keyframes flash{0%{background:#dcfce7;}100%{background:transparent;}}
+
+  /* 工具列 / 篩選按鈕 */
+  .toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:14px;}
+  .chips{display:flex;gap:6px;flex-wrap:wrap;}
+  .chip{background:#fff;color:var(--text);border:1px solid var(--border);border-radius:16px;padding:5px 12px;font-size:13px;}
+  .chip:hover{background:#f1f5f9;}
+  .chip.active{background:var(--primary);color:#fff;border-color:var(--primary);}
+  .chip.alert{border-color:var(--danger);color:var(--danger);}
+  .chip.alert.active{background:var(--danger);color:#fff;}
+  #skuSearch{min-width:220px;}
+
+  /* 批次操作列（勾選後才出現） */
+  .batch-bar{display:none;gap:10px;align-items:center;flex-wrap:wrap;background:#1e293b;color:#fff;border-radius:8px;padding:10px 14px;margin-top:12px;font-size:13px;}
+  .batch-bar.show{display:flex;}
+  .batch-bar select{font-size:13px;padding:5px 8px;}
+  .batch-bar button.link{color:#cbd5e1;}
+
+  /* 表格捲動區 + 固定表頭 */
+  .table-wrap{max-height:62vh;overflow:auto;border:1px solid var(--border);border-radius:8px;margin-top:12px;}
+  .table-wrap table{border-collapse:separate;border-spacing:0;}
+  .table-wrap th,.table-wrap td{border:0;border-right:1px solid var(--border);border-bottom:1px solid var(--border);}
+  .table-wrap thead th{position:sticky;top:0;z-index:2;}
+  .empty-hint{padding:24px;text-align:center;color:var(--muted);font-size:13px;}
+
+  /* 列狀態 */
+  tr.st-unset td{background:#fffbeb;}
+  tr.st-inherit td{background:#f0f9ff;}
+  tr.st-problem td{background:#fef2f2;}
+  tr.flash-row td{animation:flash 1.6s;}
+  .row-note{font-size:11px;margin-top:2px;padding-left:4px;}
+  .row-note.inherit{color:#0369a1;}
+  .row-note.problem{color:var(--danger);font-weight:600;}
+  .row-note.unset{color:#b45309;}
+</style>
+</head>
+<body>
+
+<h1>📦 佔倉空間計算工具</h1>
+<div class="subtitle">維護各客戶商品的箱裝/棧板轉換比例，上傳 SG 庫存單即可自動算出實際佔倉棧板數</div>
+
+<div class="tabs">
+  <button class="tab-btn active" data-tab="config">① 轉換單位設定</button>
+  <button class="tab-btn" data-tab="calc">② 佔倉空間計算</button>
+</div>
+
+<!-- ===================== TAB 1: CONFIG ===================== -->
+<section id="tab-config" class="tab-panel active">
+  <div id="migrationBanner"></div>
+
+  <div class="steps">
+    <span class="step"><b>1</b>選擇客戶</span><span class="step-arrow">→</span>
+    <span class="step"><b>2</b>從 SG 庫存單匯入商品</span><span class="step-arrow">→</span>
+    <span class="step"><b>3</b>每列選「計算方式」，可直接選範本</span>
+    <span class="autosave-note">✓ 所有修改都會自動儲存，不用按儲存鍵</span>
+  </div>
+
+  <div class="card">
+    <div class="row">
+      <label>選擇客戶：</label>
+      <select id="customerSelect"></select>
+      <button class="secondary small" id="renameCustomerBtn">重新命名</button>
+      <button class="danger small" id="deleteCustomerBtn">刪除此客戶</button>
+      <span style="flex:1"></span>
+      <input type="text" id="newCustomerName" placeholder="新客戶名稱（需與庫存單「客戶」欄一致）" style="min-width:260px">
+      <button id="addCustomerBtn">＋ 新增客戶</button>
+    </div>
+    <p class="muted">提醒：客戶名稱建議直接複製 SG 庫存單裡「客戶」欄的完整文字（例如「汐止-暮雨」），這樣上傳庫存單時才能自動比對到。</p>
+  </div>
+
+  <div id="conflictReportArea"></div>
+
+  <div class="card" id="skuTableCard" style="display:none;">
+    <div class="row" style="justify-content:space-between;">
+      <div class="row" style="gap:12px;">
+        <strong id="currentCustomerLabel"></strong>
+        <span class="save-status" id="saveStatus"></span>
+      </div>
+      <label style="cursor:pointer;padding:7px 14px;border:1px solid var(--primary);border-radius:6px;color:var(--primary);font-size:14px;">
+        📤 從SG庫存單匯入商品清單
+        <input type="file" id="importSkuListInput" accept=".xlsx,.xls" style="display:none;">
+      </label>
+    </div>
+    <p class="muted" style="margin:6px 0 0;">匯入會自動建立此客戶所有商品的空白列，已存在的 SKU 不會被覆蓋。之後有新品，再匯入一次最新的庫存單即可。</p>
+
+    <div class="toolbar">
+      <input type="search" id="skuSearch" placeholder="🔍 搜尋 SKU 或商品名稱">
+      <div class="chips" id="filterChips"></div>
+      <span style="flex:1"></span>
+      <input type="text" id="newSkuInput" placeholder="輸入新商品 SKU" style="width:200px;">
+      <button id="addRowBtn">＋ 新增商品</button>
+    </div>
+
+    <div class="batch-bar" id="batchBar">
+      <span id="batchCountLabel">已選 0 項</span>
+      <span>→ 套用範本：</span>
+      <select id="templateApplySelect"></select>
+      <button id="applyTemplateBtn" disabled>套用</button>
+      <button class="link" id="clearSelectionBtn">取消選取</button>
+    </div>
+
+    <div class="table-wrap" id="skuTableWrap">
+      <table id="skuTable">
+        <thead>
+          <tr>
+            <th style="width:36px;text-align:center;"><input type="checkbox" id="selectAllRows" title="全選目前顯示的商品"></th>
+            <th class="sku-col">庫存SKU</th>
+            <th>商品名稱（備註用）</th>
+            <th style="width:250px;">計算方式</th>
+            <th class="num-col">件/箱</th>
+            <th class="num-col">箱/棧板</th>
+            <th class="num-col">均數</th>
+            <th style="width:60px;"></th>
+          </tr>
+        </thead>
+        <tbody id="skuTableBody"></tbody>
+      </table>
+      <div class="empty-hint" id="skuEmptyHint" style="display:none;"></div>
+    </div>
+    <p class="muted">
+      <b>計算方式：</b>「箱堆疊法」＝庫存÷件/箱÷箱/棧板，適合會實際疊箱的商品；「均數法」＝庫存÷N，適合服飾等難以逐箱計算的商品。也可以直接選範本，數字會自動帶入。<br>
+      <b>底色：</b><span style="background:#fffbeb;padding:0 4px;">黃底</span>＝尚未設定；<span style="background:#f0f9ff;padding:0 4px;">藍底</span>＝NG／異常品，自動沿用正品設定，不用另外填；<span style="background:#fef2f2;padding:0 4px;">紅底</span>＝需要處理（沒填 SKU，或 SKU 重複且數字不同）。<br>
+      想一次設定很多筆：勾選左邊方框，上方會出現批次套用列。
+    </p>
+  </div>
+
+  <details id="templateDetails">
+    <summary><span id="templateSummaryLabel">📋 計算方式範本庫（跨客戶共用）</span><span class="muted">點開來新增或修改範本</span></summary>
+    <div class="content">
+      <div class="row" style="justify-content:space-between;">
+        <span class="muted">建好的範本會出現在每列「計算方式」的下拉選單裡，選了就自動帶入數字。</span>
+        <button id="addTemplateBtn">＋ 新增範本</button>
+      </div>
+      <table id="templateTable" style="margin-top:12px;">
+        <thead>
+          <tr>
+            <th>範本名稱</th>
+            <th style="width:150px;">計算方式</th>
+            <th class="num-col">件/箱</th>
+            <th class="num-col">箱/棧板</th>
+            <th class="num-col">均數</th>
+            <th style="width:60px;"></th>
+          </tr>
+        </thead>
+        <tbody id="templateTableBody"></tbody>
+      </table>
+    </div>
+  </details>
+
+  <details>
+    <summary><span>🔁 NG／異常品自動沿用正品設定</span><span class="muted" id="prefixSummary"></span></summary>
+    <div class="content">
+      <div class="row">
+        <label>前綴：</label>
+        <input type="text" id="prefixInput" style="min-width:300px;">
+        <span class="muted">多個前綴用逗號分開</span>
+      </div>
+      <p class="muted">例如 <code>NG-MU-M022902-M06</code> 沒有自己的設定時，會自動使用正品 <code>MU-M022902-M06</code> 的設定。若某個 NG 品要用不同的數字，直接幫它設定即可，會優先使用它自己的設定。</p>
+    </div>
+  </details>
+
+  <div class="card" style="margin-top:16px;">
+    <div class="row">
+      <button class="secondary" id="exportConfigBtn">📤 匯出設定備份 (JSON)</button>
+      <label class="secondary" style="cursor:pointer;padding:8px 16px;border:1px solid var(--primary);border-radius:6px;color:var(--primary);">
+        📥 匯入設定備份 (JSON)
+        <input type="file" id="importConfigInput" accept=".json" style="display:none;">
+      </label>
+      <span class="muted">設定只存在這台電腦的瀏覽器裡，換電腦或清瀏覽器資料前，建議先匯出備份。</span>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== TAB 2: CALC ===================== -->
+<section id="tab-calc" class="tab-panel">
+  <div class="card">
+    <div class="file-input-wrap" id="dropZone">
+      <div>📄 拖曳或點擊上傳 SG 庫存單 (.xlsx)</div>
+      <input type="file" id="inventoryFile" accept=".xlsx,.xls" style="margin-top:10px;">
+    </div>
+    <div id="fileStatus" class="muted" style="margin-top:8px;"></div>
+  </div>
+
+  <div id="resultsArea"></div>
+</section>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ===================== 共用小工具 =====================
+const STORAGE_KEY = 'warehouseSpaceConfig';
+const DEFAULT_PREFIXES = ['NG-', '異常品-'];
+
+function escapeHtml(s){
+  return String(s ?? '').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+// SKU 正規化：全形轉半形、拿掉所有空白（SKU 本來就不該有空白）
+function normSku(s){
+  return String(s ?? '').normalize('NFKC').replace(/\s+/g, '');
+}
+function nv(v){ return (v===undefined || v==='' ) ? null : v; }
+function sameValues(a, b){
+  return nv(a.method)===nv(b.method) && nv(a.perBox)===nv(b.perBox) &&
+         nv(a.boxesPerPallet)===nv(b.boxesPerPallet) && nv(a.divisor)===nv(b.divisor);
+}
+function hasNumbers(r){ return nv(r.perBox)!=null || nv(r.boxesPerPallet)!=null || nv(r.divisor)!=null; }
+function round6(n){ return Math.round(n * 1e6) / 1e6; }
+function timeStr(){ return new Date().toLocaleTimeString('zh-TW', {hour12:false}); }
+function dateStr(){ return new Date().toISOString().slice(0,10); }
+
+function showToast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(showToast._t);
+  showToast._t = setTimeout(()=>t.classList.remove('show'), 2400);
+}
+function downloadJson(text, filename){
+  const blob = new Blob([text], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url), 1000);
+}
+
+// ===================== Storage =====================
+function loadConfig(){
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if(!raw) return {customers:{}, templates:[], prefixes:[...DEFAULT_PREFIXES]};
+    const parsed = JSON.parse(raw);
+    if(!parsed.customers) parsed.customers = {};
+    if(!parsed.templates) parsed.templates = [];
+    if(!Array.isArray(parsed.prefixes)) parsed.prefixes = [...DEFAULT_PREFIXES];
+    return parsed;
+  }catch(e){
+    console.error('讀取設定失敗', e);
+    return {customers:{}, templates:[], prefixes:[...DEFAULT_PREFIXES]};
+  }
+}
+function saveConfig(cfg){
+  try{
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(cfg));
+    const el = document.getElementById('saveStatus');
+    if(el){
+      el.textContent = `✓ 已自動儲存 ${timeStr()}`;
+      el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
+    }
+  }catch(e){
+    alert('儲存設定失敗：' + e.message);
+  }
+}
+
+// 整理設定：SKU 去空白／全形、合併「SKU 與數字完全相同」的重複列。
+// 數字不同的重複一律保留，交給使用者決定；沒填 SKU 的列不動（畫面上會標紅提醒）。
+function cleanConfig(cfg){
+  const report = {skuFixed:[], dupRemoved:0};
+  if(!Array.isArray(cfg.prefixes)) cfg.prefixes = [...DEFAULT_PREFIXES];
+  Object.keys(cfg.customers).forEach(cust=>{
+    const out = [];
+    const firstBySku = {};
+    (cfg.customers[cust] || []).forEach(r=>{
+      if(r.sku){
+        const n = normSku(r.sku);
+        if(n !== r.sku){ report.skuFixed.push(`${r.sku.trim()} → ${n}`); r.sku = n; }
+      }
+      const key = normSku(r.sku);
+      if(key){
+        const kept = (firstBySku[key] || []).find(k=> sameValues(k, r));
+        if(kept){
+          if(!kept.name && r.name) kept.name = r.name;
+          report.dupRemoved++;
+          return;
+        }
+        (firstBySku[key] = firstBySku[key] || []).push(r);
+      }
+      out.push(r);
+    });
+    cfg.customers[cust] = out;
+  });
+  return report;
+}
+
+let config = loadConfig();
+let currentCustomer = null;
+let selectedRowIndices = new Set();
+let currentFilter = 'all';   // all | unset | done | problem
+let searchText = '';
+let lastInventory = null;    // 最近一次上傳的庫存單，回到計算頁時自動重算
+
+// 開啟時自動整理舊資料（先備份再修正）
+(function migrateOnLoad(){
+  const before = JSON.stringify(config, null, 2);
+  const report = cleanConfig(config);
+  if(report.skuFixed.length===0 && report.dupRemoved===0) return;
+  const backupName = `佔倉計算設定_修正前備份_${dateStr()}.json`;
+  try{ localStorage.setItem(STORAGE_KEY + '_backup_' + dateStr(), before); }catch(e){}
+  saveConfig(config);
+  const parts = [];
+  if(report.dupRemoved) parts.push(`合併了 ${report.dupRemoved} 筆完全重複的商品列`);
+  if(report.skuFixed.length) parts.push(`拿掉了 ${report.skuFixed.length} 個 SKU 裡的空白（${report.skuFixed.map(escapeHtml).join('、')}）`);
+  document.getElementById('migrationBanner').innerHTML = `
+    <div class="info-box">
+      🧹 <b>已自動整理設定：</b>${parts.join('；')}。數值都沒有改變，修正前的設定已下載一份備份。
+      <div class="row" style="margin-top:8px;">
+        <button class="secondary small" id="redownloadBackupBtn">再次下載修正前備份</button>
+        <button class="link" id="closeBannerBtn">我知道了</button>
+      </div>
+    </div>`;
+  document.getElementById('redownloadBackupBtn').onclick = ()=> downloadJson(before, backupName);
+  document.getElementById('closeBannerBtn').onclick = ()=> document.getElementById('migrationBanner').innerHTML = '';
+  setTimeout(()=> downloadJson(before, backupName), 300);
+})();
+
+// ===================== 比對邏輯（含 NG／異常品沿用） =====================
+function getPrefixes(){ return (config.prefixes || []).map(p=>normSku(p)).filter(Boolean); }
+
+function stripPrefix(sku){
+  const n = normSku(sku);
+  for(const p of getPrefixes()){
+    if(n.startsWith(p) && n.length > p.length) return {base:n.slice(p.length), prefix:p};
+  }
+  return null;
+}
+// 商品名稱也去掉前綴（「NG- mollis…」→「mollis…」），用於一鍵補入正品時的名稱
+function stripNamePrefix(name){
+  const ps = (config.prefixes||[]).map(p=> p.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g,'\\s*')).filter(Boolean);
+  if(!ps.length) return name.trim();
+  return name.replace(new RegExp('^\\s*(' + ps.join('|') + ')\\s*'), '').trim();
+}
+function isValidConversion(cr){
+  if(!cr) return false;
+  const method = cr.method || 'box';
+  if(method === 'box') return cr.perBox > 0 && cr.boxesPerPallet > 0;
+  if(method === 'divisor') return cr.divisor > 0;
+  return false;
+}
+function buildSkuMap(rows){
+  const map = {};
+  (rows||[]).forEach(cr=>{ const s = normSku(cr.sku); if(s) map[s] = cr; }); // 重複時後者為準
+  return map;
+}
+// 回傳 {cr, inheritedFrom?} 或 null
+function resolveConversion(map, sku){
+  const n = normSku(sku);
+  if(isValidConversion(map[n])) return {cr: map[n]};
+  const sp = stripPrefix(n);
+  if(sp && isValidConversion(map[sp.base])) return {cr: map[sp.base], inheritedFrom: sp.base};
+  return null;
+}
+function computeFraction(cr, qty){
+  const method = cr.method || 'box';
+  if(method === 'box') return (qty / cr.perBox) / cr.boxesPerPallet;
+  if(method === 'divisor') return qty / cr.divisor;
+  return 0;
+}
+
+// ===================== Tabs =====================
+function switchTab(name){
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.toggle('active', b.dataset.tab===name));
+  document.querySelectorAll('.tab-panel').forEach(p=>p.classList.toggle('active', p.id==='tab-'+name));
+  if(name==='calc' && lastInventory) recalcFromLastInventory();
+}
+document.querySelectorAll('.tab-btn').forEach(btn=> btn.addEventListener('click', ()=> switchTab(btn.dataset.tab)));
+
+// ===================== Customer select =====================
+const customerSelect = document.getElementById('customerSelect');
+
+function refreshCustomerSelect(selectName, keepView){
+  const names = Object.keys(config.customers).sort();
+  customerSelect.innerHTML = '<option value="">-- 請選擇客戶 --</option>' +
+    names.map(n=>`<option value="${escapeHtml(n)}">${escapeHtml(n)}（${config.customers[n].length}項商品）</option>`).join('');
+  if(selectName && names.includes(selectName)) customerSelect.value = selectName;
+  onCustomerChange(keepView);
+}
+customerSelect.addEventListener('change', ()=> onCustomerChange(false));
+
+function onCustomerChange(keepView){
+  const prev = currentCustomer;
+  currentCustomer = customerSelect.value || null;
+  if(!keepView || prev !== currentCustomer){
+    selectedRowIndices = new Set();
+    currentFilter = 'all';
+    searchText = '';
+    document.getElementById('skuSearch').value = '';
+  }
+  const card = document.getElementById('skuTableCard');
+  if(!currentCustomer){ card.style.display = 'none'; return; }
+  card.style.display = 'block';
+  document.getElementById('currentCustomerLabel').textContent = `「${currentCustomer}」的轉換單位表`;
+  renderSkuTable();
+}
+
+document.getElementById('addCustomerBtn').addEventListener('click', ()=>{
+  const input = document.getElementById('newCustomerName');
+  const name = input.value.trim();
+  if(!name){ alert('請輸入客戶名稱'); return; }
+  if(config.customers[name]){ alert('這個客戶已經存在了'); return; }
+  config.customers[name] = [];
+  saveConfig(config);
+  input.value = '';
+  refreshCustomerSelect(name);
+  showToast('已新增客戶「'+name+'」，下一步：從 SG 庫存單匯入商品清單');
+});
+
+document.getElementById('renameCustomerBtn').addEventListener('click', ()=>{
+  if(!currentCustomer){ alert('請先選擇客戶'); return; }
+  const newName = prompt('輸入新的客戶名稱：', currentCustomer);
+  if(!newName || newName.trim()==='' || newName===currentCustomer) return;
+  if(config.customers[newName]){ alert('這個名稱已經存在'); return; }
+  config.customers[newName] = config.customers[currentCustomer];
+  delete config.customers[currentCustomer];
+  saveConfig(config);
+  refreshCustomerSelect(newName);
+  showToast('已重新命名');
+});
+
+document.getElementById('deleteCustomerBtn').addEventListener('click', ()=>{
+  if(!currentCustomer){ alert('請先選擇客戶'); return; }
+  if(!confirm(`確定要刪除客戶「${currentCustomer}」的所有轉換單位設定嗎？此動作無法復原。`)) return;
+  delete config.customers[currentCustomer];
+  saveConfig(config);
+  currentCustomer = null;
+  refreshCustomerSelect();
+  showToast('已刪除');
+});
+
+// ===================== 範本相關 =====================
+function tplLabel(tpl, idx){
+  const l = String(tpl.label||'').replace(/\s+/g,' ').trim();
+  return l || `未命名範本 #${idx+1}`;
+}
+function tplDesc(tpl){
+  return (tpl.method==='divisor') ? `庫存÷${tpl.divisor}` : `${tpl.perBox}件/箱・${tpl.boxesPerPallet}箱/板`;
+}
+function usableTemplates(){
+  return config.templates.map((t,i)=>({t,i})).filter(x=> isValidConversion(x.t));
+}
+function matchTemplate(row){
+  if(!isValidConversion(row)) return null;
+  const hit = usableTemplates().find(x=> sameValues({...x.t, method:x.t.method||'box'}, {...row, method:row.method||'box'}));
+  return hit ? hit.i : null;
+}
+
+// ===================== 商品表：狀態判斷 =====================
+function rowStatus(row, idx, ctx){
+  const n = normSku(row.sku);
+  if(!n) return {cls:'problem', note:'⚠ 沒填 SKU，這列不會被計算'};
+  if(ctx.dupCount[n] > 1) return {cls:'problem', note:'⚠ SKU 重複且數字不同，請刪掉錯的那筆（計算時以最下面那筆為準）'};
+  if(isValidConversion(row)) return {cls:'done', note:''};
+  const sp = stripPrefix(n);
+  if(sp && isValidConversion(ctx.map[sp.base])) return {cls:'inherit', note:`↳ 自動沿用正品 ${sp.base} 的設定`};
+  if(row.method) return {cls:'unset', note:'還缺數字，請填完整'};
+  if(sp) return {cls:'unset', note:`正品 ${sp.base} 尚未設定；設定正品後這列會自動沿用`};
+  return {cls:'unset', note:''};
+}
+function buildCtx(rows){
+  const dupCount = {};
+  rows.forEach(r=>{ const n = normSku(r.sku); if(n) dupCount[n] = (dupCount[n]||0) + 1; });
+  return {dupCount, map: buildSkuMap(rows)};
+}
+function matchesFilter(st){
+  if(currentFilter==='all') return true;
+  if(currentFilter==='unset') return st.cls==='unset';
+  if(currentFilter==='done') return st.cls==='done' || st.cls==='inherit';
+  if(currentFilter==='problem') return st.cls==='problem';
+  return true;
+}
+function matchesSearch(row){
+  if(!searchText) return true;
+  const q = normSku(searchText).toLowerCase();
+  return normSku(row.sku).toLowerCase().includes(q) || normSku(row.name).toLowerCase().includes(q);
+}
+function visibleIndices(){
+  const rows = config.customers[currentCustomer] || [];
+  const ctx = buildCtx(rows);
+  return rows.map((r,i)=>i).filter(i=> matchesFilter(rowStatus(rows[i], i, ctx)) && matchesSearch(rows[i]));
+}
+
+function renderChips(rows, ctx){
+  const counts = {all:rows.length, unset:0, done:0, problem:0};
+  rows.forEach((r,i)=>{
+    const c = rowStatus(r,i,ctx).cls;
+    if(c==='unset') counts.unset++;
+    else if(c==='problem') counts.problem++;
+    else counts.done++;
+  });
+  if(currentFilter==='problem' && counts.problem===0) currentFilter = 'all';
+  const defs = [['all',`全部 ${counts.all}`],['unset',`未設定 ${counts.unset}`],['done',`已設定 ${counts.done}`]];
+  if(counts.problem>0) defs.push(['problem',`⚠ 需處理 ${counts.problem}`]);
+  document.getElementById('filterChips').innerHTML = defs.map(([k,label])=>
+    `<button class="chip ${k==='problem'?'alert':''} ${currentFilter===k?'active':''}" data-filter="${k}">${label}</button>`).join('');
+}
+
+function methodSelectHtml(row, idx, st){
+  const method = row.method || '';
+  const tplIdx = matchTemplate(row);
+  const unsetLabel = st.cls==='inherit' ? '-- 沿用正品設定 --' : '-- 尚未設定 --';
+  const tpls = usableTemplates();
+  let h = `<select data-field="method" data-idx="${idx}">`;
+  h += `<option value="" ${!method?'selected':''}>${unsetLabel}</option>`;
+  h += `<option value="box" ${method==='box'&&tplIdx==null?'selected':''}>箱堆疊法（自己填數字）</option>`;
+  h += `<option value="divisor" ${method==='divisor'&&tplIdx==null?'selected':''}>均數法（自己填數字）</option>`;
+  if(tpls.length){
+    h += `<optgroup label="範本（選了自動帶入數字）">`;
+    tpls.forEach(({t,i})=>{
+      h += `<option value="tpl:${i}" ${tplIdx===i?'selected':''}>📋 ${escapeHtml(tplLabel(t,i))}｜${escapeHtml(tplDesc(t))}</option>`;
+    });
+    h += `</optgroup>`;
+  }
+  return h + `</select>`;
+}
+
+function renderSkuTable(){
+  const tbody = document.getElementById('skuTableBody');
+  const rows = config.customers[currentCustomer] || [];
+  const ctx = buildCtx(rows);
+  renderChips(rows, ctx);
+  tbody.innerHTML = '';
+  let shown = 0;
+  rows.forEach((row, idx)=>{
+    const st = rowStatus(row, idx, ctx);
+    if(!matchesFilter(st) || !matchesSearch(row)) return;
+    shown++;
+    const method = row.method || '';
+    const tr = document.createElement('tr');
+    tr.dataset.rowIdx = idx;
+    if(st.cls!=='done') tr.className = 'st-' + st.cls;
+    tr.innerHTML = `
+      <td style="text-align:center;"><input type="checkbox" data-select-idx="${idx}" ${selectedRowIndices.has(idx)?'checked':''}></td>
+      <td><input type="text" data-field="sku" data-idx="${idx}" value="${escapeHtml(row.sku||'')}" placeholder="請填 SKU">
+          ${st.note?`<div class="row-note ${st.cls}">${escapeHtml(st.note)}</div>`:''}</td>
+      <td><input type="text" data-field="name" data-idx="${idx}" value="${escapeHtml(row.name||'')}" placeholder="商品名稱"></td>
+      <td>${methodSelectHtml(row, idx, st)}</td>
+      <td><input type="number" step="any" min="0" data-field="perBox" data-idx="${idx}" value="${row.perBox!=null?row.perBox:''}" ${method!=='box'?'disabled':''}></td>
+      <td><input type="number" step="any" min="0" data-field="boxesPerPallet" data-idx="${idx}" value="${row.boxesPerPallet!=null?row.boxesPerPallet:''}" ${method!=='box'?'disabled':''}></td>
+      <td><input type="number" step="any" min="0" data-field="divisor" data-idx="${idx}" value="${row.divisor!=null?row.divisor:''}" ${method!=='divisor'?'disabled':''}></td>
+      <td><button class="danger small" data-del="${idx}">刪除</button></td>`;
+    tbody.appendChild(tr);
+  });
+  const hint = document.getElementById('skuEmptyHint');
+  if(shown===0){
+    hint.style.display = 'block';
+    hint.textContent = rows.length===0
+      ? '這個客戶還沒有商品。請按右上角「📤 從SG庫存單匯入商品清單」，或在上方輸入 SKU 新增。'
+      : (currentFilter==='unset' && !searchText ? '🎉 全部商品都已設定完成！' : '沒有符合條件的商品。');
+  }else hint.style.display = 'none';
+  updateBatchBar();
+}
+
+function updateBatchBar(){
+  const n = selectedRowIndices.size;
+  document.getElementById('batchBar').classList.toggle('show', n>0);
+  document.getElementById('batchCountLabel').textContent = `已選 ${n} 項`;
+  const sel = document.getElementById('templateApplySelect');
+  const btn = document.getElementById('applyTemplateBtn');
+  btn.disabled = !sel.value;
+  btn.textContent = sel.value ? `套用到 ${n} 項` : '請先選範本';
+  const vis = visibleIndices();
+  const all = document.getElementById('selectAllRows');
+  all.checked = vis.length>0 && vis.every(i=> selectedRowIndices.has(i));
+}
+
+// ----- 商品表事件 -----
+document.getElementById('filterChips').addEventListener('click', e=>{
+  const f = e.target.dataset.filter;
+  if(!f) return;
+  currentFilter = f;
+  renderSkuTable();
+});
+document.getElementById('skuSearch').addEventListener('input', e=>{
+  searchText = e.target.value;
+  renderSkuTable();
+});
+
+document.getElementById('skuTableBody').addEventListener('change', (e)=>{
+  if(e.target.dataset.selectIdx!=null){
+    const idx = parseInt(e.target.dataset.selectIdx, 10);
+    if(e.target.checked) selectedRowIndices.add(idx); else selectedRowIndices.delete(idx);
+    updateBatchBar();
+    return;
+  }
+  const field = e.target.dataset.field;
+  const idx = parseInt(e.target.dataset.idx, 10);
+  if(isNaN(idx)) return;
+  const rows = config.customers[currentCustomer];
+  if(field==='method'){
+    const v = e.target.value;
+    if(v.startsWith('tpl:')){
+      const tpl = config.templates[parseInt(v.slice(4),10)];
+      rows[idx].method = tpl.method || 'box';
+      rows[idx].perBox = nv(tpl.perBox);
+      rows[idx].boxesPerPallet = nv(tpl.boxesPerPallet);
+      rows[idx].divisor = nv(tpl.divisor);
+    }else{
+      rows[idx].method = v || null;
+    }
+    saveConfig(config);
+    renderSkuTable();
+    return;
+  }
+  if(field==='sku'){
+    // SKU 改完（離開欄位）後正規化並重新判斷狀態
+    const n = normSku(e.target.value);
+    rows[idx].sku = n;
+    saveConfig(config);
+    renderSkuTable();
+  }
+});
+
+document.getElementById('skuTableBody').addEventListener('input', (e)=>{
+  const field = e.target.dataset.field;
+  const idx = parseInt(e.target.dataset.idx, 10);
+  if(field==null || field==='method' || isNaN(idx)) return;
+  const rows = config.customers[currentCustomer];
+  let val = e.target.value;
+  if(field==='perBox' || field==='boxesPerPallet' || field==='divisor'){
+    val = val===''? null : parseFloat(val);
+  }
+  rows[idx][field] = val;
+  saveConfig(config);
+});
+// 數字欄離開時才更新列狀態（避免打字中途重繪搶走游標）
+document.getElementById('skuTableBody').addEventListener('focusout', (e)=>{
+  const field = e.target.dataset && e.target.dataset.field;
+  if(!['perBox','boxesPerPallet','divisor'].includes(field)) return;
+  setTimeout(()=>{
+    const active = document.activeElement;
+    const keep = active && active.dataset ? {field:active.dataset.field, idx:active.dataset.idx} : null;
+    const scroll = document.getElementById('skuTableWrap').scrollTop;
+    renderSkuTable();
+    document.getElementById('skuTableWrap').scrollTop = scroll;
+    if(keep && keep.field && keep.idx!=null){
+      const el = document.querySelector(`#skuTableBody [data-field="${keep.field}"][data-idx="${keep.idx}"]`);
+      if(el) el.focus();
+    }
+  }, 0);
+});
+
+document.getElementById('skuTableBody').addEventListener('click', (e)=>{
+  if(e.target.dataset.del==null) return;
+  const idx = parseInt(e.target.dataset.del, 10);
+  const row = config.customers[currentCustomer][idx];
+  if(row.sku && isValidConversion(row) && !confirm(`確定刪除「${row.sku}」？`)) return;
+  config.customers[currentCustomer].splice(idx,1);
+  selectedRowIndices = new Set(Array.from(selectedRowIndices).filter(i=>i!==idx).map(i=> i>idx? i-1 : i));
+  saveConfig(config);
+  refreshCustomerSelect(currentCustomer, true);
+});
+
+document.getElementById('selectAllRows').addEventListener('change', (e)=>{
+  const vis = visibleIndices();
+  vis.forEach(i=> e.target.checked ? selectedRowIndices.add(i) : selectedRowIndices.delete(i));
+  renderSkuTable();
+});
+document.getElementById('clearSelectionBtn').addEventListener('click', ()=>{
+  selectedRowIndices = new Set();
+  renderSkuTable();
+});
+document.getElementById('templateApplySelect').addEventListener('change', updateBatchBar);
+
+function addSkuRow(){
+  if(!currentCustomer) return;
+  const input = document.getElementById('newSkuInput');
+  const n = normSku(input.value);
+  if(!n){ input.focus(); showToast('請先輸入新商品的 SKU'); return; }
+  const rows = config.customers[currentCustomer];
+  const existIdx = rows.findIndex(r=> normSku(r.sku)===n);
+  input.value = '';
+  currentFilter = 'all';
+  if(existIdx>=0){
+    searchText = n; document.getElementById('skuSearch').value = n;
+    renderSkuTable();
+    showToast(`「${n}」已經在表裡了，已幫你找出來`);
+    return;
+  }
+  rows.push({sku:n, name:'', method:null, perBox:null, boxesPerPallet:null, divisor:null});
+  saveConfig(config);
+  searchText = ''; document.getElementById('skuSearch').value = '';
+  refreshCustomerSelect(currentCustomer, true);
+  const tr = document.querySelector(`#skuTableBody tr[data-row-idx="${rows.length-1}"]`);
+  if(tr){
+    tr.classList.add('flash-row');
+    tr.scrollIntoView({block:'center'});
+    tr.querySelector('[data-field=name]').focus();
+  }
+}
+document.getElementById('addRowBtn').addEventListener('click', addSkuRow);
+document.getElementById('newSkuInput').addEventListener('keydown', e=>{ if(e.key==='Enter') addSkuRow(); });
+
+// ===================== 上傳建立商品清單 =====================
+document.getElementById('importSkuListInput').addEventListener('change', (e)=>{
+  const file = e.target.files[0];
+  if(!file || !currentCustomer) return;
+  const reader = new FileReader();
+  reader.onload = (ev)=>{
+    try{
+      const data = new Uint8Array(ev.target.result);
+      const wb = XLSX.read(data, {type:'array'});
+      const sheet = wb.Sheets[wb.SheetNames[0]];
+      const rows = XLSX.utils.sheet_to_json(sheet, {header:1, raw:true, defval:null});
+      if(rows.length < 2) throw new Error('檔案內容是空的');
+      const headers = rows[0].map(h => (h==null? '' : String(h).trim()));
+      const need = ['客戶','庫存貨品名稱','庫存SKU','是否組合庫存'];
+      const colIdx = {};
+      need.forEach(h=>{ colIdx[h] = headers.indexOf(h); });
+      const missing = need.filter(h=> colIdx[h] === -1);
+      if(missing.length>0) throw new Error('找不到必要欄位：' + missing.join('、'));
+
+      const existingSkus = new Set((config.customers[currentCustomer]||[]).map(r=>normSku(r.sku)).filter(Boolean));
+      let added = 0, skipped = 0;
+      rows.slice(1).forEach(r=>{
+        const isCombo = (r[colIdx['是否組合庫存']]==null? '' : String(r[colIdx['是否組合庫存']]).trim());
+        if(isCombo !== '否') return;
+        const customer = (r[colIdx['客戶']]==null? '' : String(r[colIdx['客戶']]).trim());
+        if(customer !== currentCustomer) return;
+        const sku = normSku(r[colIdx['庫存SKU']]);
+        if(!sku) return;
+        if(existingSkus.has(sku)){ skipped++; return; }
+        const name = (r[colIdx['庫存貨品名稱']]==null? '' : String(r[colIdx['庫存貨品名稱']]).trim());
+        config.customers[currentCustomer].push({sku, name, method:null, perBox:null, boxesPerPallet:null, divisor:null});
+        existingSkus.add(sku);
+        added++;
+      });
+      saveConfig(config);
+      refreshCustomerSelect(currentCustomer, true);
+      if(added>0){ currentFilter = 'unset'; renderSkuTable(); }
+      showToast(added>0 ? `已新增 ${added} 項商品（已切到「未設定」），略過 ${skipped} 項已存在的 SKU` : `沒有新商品，${skipped} 項都已存在`);
+    }catch(err){
+      alert('匯入商品清單失敗：' + err.message);
+    }
+  };
+  reader.readAsArrayBuffer(file);
+  e.target.value = '';
+});
+
+// ===================== 計算方式範本庫 =====================
+function renderTemplateTable(){
+  const tbody = document.getElementById('templateTableBody');
+  tbody.innerHTML = '';
+  config.templates.forEach((tpl, idx)=>{
+    const method = tpl.method || 'box';
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td><input type="text" data-tfield="label" data-tidx="${idx}" value="${escapeHtml(tpl.label||'')}" placeholder="例如：六入組箱裝 / 服飾均數800"></td>
+      <td>
+        <select data-tfield="method" data-tidx="${idx}">
+          <option value="box" ${method==='box'?'selected':''}>箱堆疊法</option>
+          <option value="divisor" ${method==='divisor'?'selected':''}>均數法</option>
+        </select>
+      </td>
+      <td><input type="number" step="any" min="0" data-tfield="perBox" data-tidx="${idx}" value="${tpl.perBox!=null?tpl.perBox:''}" ${method!=='box'?'disabled':''}></td>
+      <td><input type="number" step="any" min="0" data-tfield="boxesPerPallet" data-tidx="${idx}" value="${tpl.boxesPerPallet!=null?tpl.boxesPerPallet:''}" ${method!=='box'?'disabled':''}></td>
+      <td><input type="number" step="any" min="0" data-tfield="divisor" data-tidx="${idx}" value="${tpl.divisor!=null?tpl.divisor:''}" ${method!=='divisor'?'disabled':''}></td>
+      <td><button class="danger small" data-tdel="${idx}">刪除</button></td>`;
+    tbody.appendChild(tr);
+  });
+  document.getElementById('templateSummaryLabel').textContent = `📋 計算方式範本庫（${usableTemplates().length} 個可用，跨客戶共用）`;
+  populateTemplateApplySelect();
+}
+
+function populateTemplateApplySelect(){
+  const sel = document.getElementById('templateApplySelect');
+  const cur = sel.value;
+  sel.innerHTML = '<option value="">-- 選擇範本 --</option>' +
+    usableTemplates().map(({t,i})=> `<option value="${i}">${escapeHtml(tplLabel(t,i))}｜${escapeHtml(tplDesc(t))}</option>`).join('');
+  if(cur && [...sel.options].some(o=>o.value===cur)) sel.value = cur;
+}
+
+document.getElementById('addTemplateBtn').addEventListener('click', ()=>{
+  config.templates.push({label:'', method:'box', perBox:null, boxesPerPallet:null, divisor:null});
+  saveConfig(config);
+  renderTemplateTable();
+});
+document.getElementById('templateTableBody').addEventListener('input', (e)=>{
+  const field = e.target.dataset.tfield;
+  const idx = parseInt(e.target.dataset.tidx, 10);
+  if(field==null || field==='method' || isNaN(idx)) return;
+  let val = e.target.value;
+  if(field==='perBox' || field==='boxesPerPallet' || field==='divisor'){
+    val = val===''? null : parseFloat(val);
+  }
+  config.templates[idx][field] = val;
+  saveConfig(config);
+});
+document.getElementById('templateTableBody').addEventListener('change', (e)=>{
+  const field = e.target.dataset.tfield;
+  const idx = parseInt(e.target.dataset.tidx, 10);
+  if(field==null || isNaN(idx)) return;
+  if(field==='method') config.templates[idx].method = e.target.value;
+  saveConfig(config);
+  if(field==='method') renderTemplateTable();
+  else { document.getElementById('templateSummaryLabel').textContent = `📋 計算方式範本庫（${usableTemplates().length} 個可用，跨客戶共用）`; populateTemplateApplySelect(); }
+  if(currentCustomer) renderSkuTable();
+});
+document.getElementById('templateTableBody').addEventListener('click', (e)=>{
+  if(e.target.dataset.tdel==null) return;
+  config.templates.splice(parseInt(e.target.dataset.tdel, 10), 1);
+  saveConfig(config);
+  renderTemplateTable();
+  if(currentCustomer) renderSkuTable();
+});
+
+document.getElementById('applyTemplateBtn').addEventListener('click', ()=>{
+  const tplIdx = document.getElementById('templateApplySelect').value;
+  if(tplIdx==='' || selectedRowIndices.size===0) return;
+  const tpl = config.templates[tplIdx];
+  const rows = config.customers[currentCustomer];
+  selectedRowIndices.forEach(idx=>{
+    if(!rows[idx]) return;
+    rows[idx].method = tpl.method || 'box';
+    rows[idx].perBox = nv(tpl.perBox);
+    rows[idx].boxesPerPallet = nv(tpl.boxesPerPallet);
+    rows[idx].divisor = nv(tpl.divisor);
+  });
+  saveConfig(config);
+  const count = selectedRowIndices.size;
+  selectedRowIndices = new Set();
+  renderSkuTable();
+  showToast(`已套用「${tplLabel(tpl, +tplIdx)}」到 ${count} 項商品`);
+});
+
+// ===================== 前綴設定 =====================
+function renderPrefixUi(){
+  document.getElementById('prefixInput').value = (config.prefixes||[]).join(', ');
+  document.getElementById('prefixSummary').textContent = (config.prefixes||[]).length ? `目前：${config.prefixes.join('、')}` : '目前未啟用';
+}
+document.getElementById('prefixInput').addEventListener('change', e=>{
+  config.prefixes = e.target.value.split(/[,，、]+/).map(s=>s.trim()).filter(Boolean);
+  saveConfig(config);
+  renderPrefixUi();
+  if(currentCustomer) renderSkuTable();
+  showToast('已更新前綴設定');
+});
+
+// ===================== Export / Import config =====================
+document.getElementById('exportConfigBtn').addEventListener('click', ()=>{
+  downloadJson(JSON.stringify(config, null, 2), `佔倉計算設定備份_${dateStr()}.json`);
+});
+
+document.getElementById('importConfigInput').addEventListener('change', (e)=>{
+  const file = e.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = (ev)=>{
+    try{
+      const imported = JSON.parse(ev.target.result);
+      if(!imported.customers) throw new Error('檔案格式不正確');
+      cleanConfig(imported);
+      const {merged, conflicts} = mergeConfigs(config, imported);
+      cleanConfig(merged);
+      config = merged;
+      saveConfig(config);
+      refreshCustomerSelect(currentCustomer);
+      renderTemplateTable();
+      renderPrefixUi();
+      renderConflictReport(conflicts);
+      showToast(conflicts.length>0 ? `合併完成，發現 ${conflicts.length} 項設定衝突，請查看上方通知` : '合併完成，沒有發現衝突');
+    }catch(err){
+      alert('匯入失敗：' + err.message);
+    }
+  };
+  reader.readAsText(file);
+  e.target.value = '';
+});
+
+// 合併兩份設定：相同客戶的相同SKU若數值不同，兩筆都保留並回報衝突，交由使用者手動確認刪除其中一筆
+function mergeConfigs(current, imported){
+  const merged = JSON.parse(JSON.stringify(current));
+  if(!merged.customers) merged.customers = {};
+  const conflicts = [];
+  Object.keys(imported.customers || {}).forEach(custName=>{
+    const impRows = imported.customers[custName] || [];
+    if(!merged.customers[custName]){
+      merged.customers[custName] = impRows.map(r=>({...r}));
+      return;
+    }
+    const curRows = merged.customers[custName];
+    impRows.forEach(impRow=>{
+      const impSku = normSku(impRow.sku);
+      if(!impSku){ if(hasNumbers(impRow)) curRows.push({...impRow}); return; }
+      const existing = curRows.find(r=> normSku(r.sku) === impSku);
+      if(!existing){ curRows.push({...impRow}); return; }
+      if(sameValues(existing, impRow)){
+        if(!existing.name && impRow.name) existing.name = impRow.name;
+        return;
+      }
+      curRows.push({...impRow});
+      conflicts.push({
+        customer: custName, sku: impSku,
+        existing: {method: existing.method||'box', perBox: existing.perBox, boxesPerPallet: existing.boxesPerPallet, divisor: existing.divisor, name: existing.name},
+        imported: {method: impRow.method||'box', perBox: impRow.perBox, boxesPerPallet: impRow.boxesPerPallet, divisor: impRow.divisor, name: impRow.name}
+      });
+    });
+  });
+  if(!merged.templates) merged.templates = [];
+  (imported.templates || []).forEach(impTpl=>{
+    const dup = merged.templates.some(t => String(t.label||'').trim() === String(impTpl.label||'').trim() && sameValues({...t, method:t.method||'box'}, {...impTpl, method:impTpl.method||'box'}));
+    if(!dup) merged.templates.push({...impTpl});
+  });
+  const prefSet = new Set([...(merged.prefixes||DEFAULT_PREFIXES), ...(imported.prefixes||[])]);
+  merged.prefixes = [...prefSet];
+  return {merged, conflicts};
+}
+
+function renderConflictReport(conflicts){
+  const area = document.getElementById('conflictReportArea');
+  if(!conflicts || conflicts.length===0){ area.innerHTML=''; return; }
+  let html = '<div class="warn-box" style="margin-bottom:16px;"><strong>⚠ 合併時發現以下商品在兩邊設定不同，已同時保留兩筆（表格中會以紅底「需處理」標示），請刪除錯誤的那筆：</strong>'
+    + '<table style="margin-top:8px;"><thead><tr><th>客戶</th><th>SKU</th><th>原本設定 (方式・件/箱・箱/棧板・均數・名稱)</th><th>匯入設定 (方式・件/箱・箱/棧板・均數・名稱)</th></tr></thead><tbody>';
+  conflicts.forEach(c=>{
+    const eLabel = c.existing.method==='divisor' ? '均數法' : '箱堆疊法';
+    const iLabel = c.imported.method==='divisor' ? '均數法' : '箱堆疊法';
+    html += `<tr><td>${escapeHtml(c.customer)}</td><td>${escapeHtml(c.sku)}</td>`
+      + `<td>${eLabel} ・ ${c.existing.perBox??'-'} ・ ${c.existing.boxesPerPallet??'-'} ・ ${c.existing.divisor??'-'} ・ ${escapeHtml(c.existing.name||'')}</td>`
+      + `<td>${iLabel} ・ ${c.imported.perBox??'-'} ・ ${c.imported.boxesPerPallet??'-'} ・ ${c.imported.divisor??'-'} ・ ${escapeHtml(c.imported.name||'')}</td></tr>`;
+  });
+  html += '</tbody></table></div>';
+  area.innerHTML = html;
+}
+
+// ===================== Inventory upload & calculation =====================
+const REQUIRED_HEADERS = ['客戶','庫存貨品名稱','庫存SKU','是否組合庫存','手上庫存','可售庫存'];
+
+document.getElementById('inventoryFile').addEventListener('change', (e)=>{
+  const file = e.target.files[0];
+  if(file) handleInventoryFile(file);
+});
+const dropZone = document.getElementById('dropZone');
+dropZone.addEventListener('dragover', e=>{ e.preventDefault(); dropZone.classList.add('dragover'); });
+dropZone.addEventListener('dragleave', ()=> dropZone.classList.remove('dragover'));
+dropZone.addEventListener('drop', e=>{
+  e.preventDefault();
+  dropZone.classList.remove('dragover');
+  const file = e.dataTransfer.files[0];
+  if(file) handleInventoryFile(file);
+});
+
+function handleInventoryFile(file){
+  const statusEl = document.getElementById('fileStatus');
+  statusEl.textContent = `讀取中：${file.name} ...`;
+  const reader = new FileReader();
+  reader.onload = (e)=>{
+    try{
+      const data = new Uint8Array(e.target.result);
+      const wb = XLSX.read(data, {type:'array'});
+      const sheet = wb.Sheets[wb.SheetNames[0]];
+      const rows = XLSX.utils.sheet_to_json(sheet, {header:1, raw:true, defval:null});
+      if(rows.length < 2) throw new Error('檔案內容是空的');
+      const headers = rows[0].map(h => (h==null? '' : String(h).trim()));
+      const colIdx = {};
+      REQUIRED_HEADERS.forEach(h=>{ colIdx[h] = headers.indexOf(h); });
+      const missing = REQUIRED_HEADERS.filter(h=> colIdx[h] === -1);
+      if(missing.length>0){
+        throw new Error('找不到必要欄位：' + missing.join('、') + '（請確認這是 SG 匯出的庫存單原始格式）');
+      }
+      lastInventory = {dataRows: rows.slice(1), colIdx, fileName: file.name};
+      recalcFromLastInventory();
+    }catch(err){
+      console.error(err);
+      statusEl.textContent = '';
+      alert('讀取失敗：' + err.message);
+    }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function recalcFromLastInventory(){
+  const result = computeSpace(lastInventory.dataRows, lastInventory.colIdx);
+  renderResults(result);
+  document.getElementById('fileStatus').textContent =
+    `✅ 已讀取「${lastInventory.fileName}」，共 ${lastInventory.dataRows.length} 筆商品資料（已依最新設定計算，${timeStr()}）`;
+}
+
+function computeSpace(dataRows, colIdx){
+  const byCustomer = {};
+  dataRows.forEach(r=>{
+    const isCombo = (r[colIdx['是否組合庫存']]==null? '' : String(r[colIdx['是否組合庫存']]).trim());
+    if(isCombo !== '否') return; // 組合庫存（箱-）是出貨用別名，不重複計算
+    const customer = (r[colIdx['客戶']]==null? '' : String(r[colIdx['客戶']]).trim());
+    if(!customer) return;
+    const sku = (r[colIdx['庫存SKU']]==null? '' : String(r[colIdx['庫存SKU']]).trim());
+    const name = (r[colIdx['庫存貨品名稱']]==null? '' : String(r[colIdx['庫存貨品名稱']]).trim());
+    const onHand = Number(r[colIdx['手上庫存']]) || 0;
+    const sellable = Number(r[colIdx['可售庫存']]) || 0;
+    (byCustomer[customer] = byCustomer[customer] || []).push({sku, name, onHand, sellable});
+  });
+
+  const configuredResults = [];
+  const unconfiguredCustomers = [];
+
+  Object.keys(byCustomer).sort().forEach(customer=>{
+    const items = byCustomer[customer];
+    const cfgRows = config.customers[customer];
+    if(!cfgRows || cfgRows.length===0){
+      unconfiguredCustomers.push({name:customer, itemCount: items.length});
+      return;
+    }
+    const skuMap = buildSkuMap(cfgRows);
+    const matched = [];
+    const unmatched = [];
+    let sumOnHand = 0, sumSellable = 0;
+
+    items.forEach(it=>{
+      const res = resolveConversion(skuMap, it.sku);
+      if(!res){
+        if(it.onHand>0 || it.sellable>0){
+          const sp = stripPrefix(it.sku);
+          unmatched.push({...it, base: sp ? sp.base : normSku(it.sku)});
+        }
+        return;
+      }
+      const cr = res.cr;
+      const fracOnHand = computeFraction(cr, it.onHand);
+      const fracSellable = computeFraction(cr, it.sellable);
+      sumOnHand += fracOnHand;
+      sumSellable += fracSellable;
+      matched.push({
+        sku: it.sku, name: it.name || cr.name || '',
+        onHand: it.onHand, sellable: it.sellable,
+        method: cr.method || 'box', inheritedFrom: res.inheritedFrom || '',
+        perBox: cr.perBox, boxesPerPallet: cr.boxesPerPallet, divisor: cr.divisor,
+        fracOnHand, fracSellable
+      });
+    });
+
+    // 未比對商品依「正品 SKU」分組：設定正品後，NG／異常品會自動沿用
+    const groupMap = new Map();
+    unmatched.forEach(u=>{
+      if(!groupMap.has(u.base)) groupMap.set(u.base, {base:u.base, name:'', items:[], onHand:0, sellable:0});
+      const g = groupMap.get(u.base);
+      g.items.push(u); g.onHand += u.onHand; g.sellable += u.sellable;
+      if(normSku(u.sku)===u.base) g.name = u.name;
+    });
+    const unmatchedGroups = [...groupMap.values()];
+    unmatchedGroups.forEach(g=>{
+      if(!g.name) g.name = stripNamePrefix(g.items[0].name || '');
+    });
+
+    const noSkuRows = cfgRows.filter(r=> !normSku(r.sku) && hasNumbers(r)).length;
+
+    sumOnHand = round6(sumOnHand);
+    sumSellable = round6(sumSellable);
+    configuredResults.push({
+      customer, matched, unmatched, unmatchedGroups, noSkuRows,
+      sumOnHand, sumSellable,
+      palletsOnHand: sumOnHand>0 ? Math.ceil(sumOnHand - 1e-9) : 0,
+      palletsSellable: sumSellable>0 ? Math.ceil(sumSellable - 1e-9) : 0
+    });
+  });
+  return {configuredResults, unconfiguredCustomers};
+}
+
+function renderResults(result){
+  const area = document.getElementById('resultsArea');
+  if(result.configuredResults.length===0){
+    area.innerHTML = '<div class="warn-box">這份庫存單裡，沒有任何客戶已經在「① 轉換單位設定」建立過轉換表。請先到第一個分頁設定至少一位客戶的商品轉換單位。</div>';
+    return;
+  }
+
+  let html = '<div class="card"><h3 style="margin-top:0;">佔倉空間彙總</h3><table class="summary-table"><thead><tr><th>客戶</th><th>依手上庫存所需棧板</th><th>依可售庫存所需棧板</th><th>還需要設定的商品</th></tr></thead><tbody>';
+  result.configuredResults.forEach(r=>{
+    html += `<tr>
+      <td>${escapeHtml(r.customer)}</td>
+      <td class="pallet-num">${r.palletsOnHand} 棧板 <span class="muted">(精確值 ${r.sumOnHand})</span></td>
+      <td class="pallet-num">${r.palletsSellable} 棧板 <span class="muted">(精確值 ${r.sumSellable})</span></td>
+      <td>${r.unmatchedGroups.length>0? `<span class="badge badge-warn">${r.unmatchedGroups.length} 項</span>` : '<span class="badge badge-ok">0</span>'}</td>
+    </tr>`;
+  });
+  html += '</tbody></table>';
+  html += '<div class="footer-actions"><button id="exportReportBtn">📊 匯出計算報表 (Excel)</button></div>';
+  html += '</div>';
+
+  result.configuredResults.forEach((r, ri)=>{
+    // 需要處理的事放最上面，明細收合
+    if(r.unmatchedGroups.length>0){
+      const variantCount = r.unmatched.length - r.unmatchedGroups.filter(g=> g.items.some(i=> normSku(i.sku)===g.base)).length;
+      html += `<div class="warn-box" style="margin-bottom:10px;"><strong>⚠ 「${escapeHtml(r.customer)}」有 ${r.unmatchedGroups.length} 項商品有庫存但還沒設定，未列入計算：</strong>`;
+      html += '<div class="unconfigured-list" style="margin-top:6px;">';
+      r.unmatchedGroups.forEach(g=>{
+        const variants = g.items.filter(i=> normSku(i.sku)!==g.base);
+        html += `<b style="color:var(--text);">${escapeHtml(g.base)}</b>　${escapeHtml(g.name)}（手上 ${g.onHand}，可售 ${g.sellable}）`;
+        if(variants.length) html += `　<span style="color:#0369a1;">＋${variants.length} 項 NG／異常品，設定正品後自動沿用</span>`;
+        html += '<br>';
+      });
+      html += '</div>';
+      html += `<div class="row" style="margin-top:10px;"><button class="add-unmatched-btn" id="${ri===0?'addUnmatchedBtn':'addUnmatchedBtn'+ri}" data-ri="${ri}">➕ 把這 ${r.unmatchedGroups.length} 項加入轉換表，並前往設定</button>`;
+      if(variantCount>0) html += `<span class="muted">只會加入正品；NG／異常品不用另外設定</span>`;
+      html += '</div></div>';
+    }
+    if(r.noSkuRows>0){
+      html += `<div class="warn-box" style="margin-bottom:10px;">⚠ 「${escapeHtml(r.customer)}」的轉換表有 <b>${r.noSkuRows}</b> 列填了數字但沒有 SKU，這些列不會被計算。請到轉換表點「⚠ 需處理」補上 SKU 或刪除。</div>`;
+    }
+    html += `<details><summary><span>${escapeHtml(r.customer)} — 商品明細</span><span class="muted">共 ${r.matched.length} 項已比對（其中 ${r.matched.filter(m=>m.inheritedFrom).length} 項沿用正品）</span></summary><div class="content">`;
+    html += '<table><thead><tr><th>SKU</th><th>商品名稱</th><th>計算方式</th><th>手上庫存</th><th>可售庫存</th><th>件/箱</th><th>箱/棧板</th><th>均數</th><th>佔棧板比例(手上)</th><th>佔棧板比例(可售)</th></tr></thead><tbody>';
+    r.matched.forEach(m=>{
+      const methodLabel = (m.method==='divisor' ? '均數法' : '箱堆疊法') + (m.inheritedFrom ? `<div class="muted">沿用 ${escapeHtml(m.inheritedFrom)}</div>` : '');
+      html += `<tr><td>${escapeHtml(m.sku)}</td><td>${escapeHtml(m.name)}</td><td>${methodLabel}</td><td>${m.onHand}</td><td>${m.sellable}</td><td>${m.perBox!=null?m.perBox:'-'}</td><td>${m.boxesPerPallet!=null?m.boxesPerPallet:'-'}</td><td>${m.divisor!=null?m.divisor:'-'}</td><td>${round6(m.fracOnHand)}</td><td>${round6(m.fracSellable)}</td></tr>`;
+    });
+    html += '</tbody></table></div></details>';
+  });
+
+  if(result.unconfiguredCustomers.length>0){
+    html += '<div class="card" style="margin-top:16px;"><strong>以下客戶在庫存單中有資料，但完全尚未建立轉換單位表（未列入計算）：</strong><div class="unconfigured-list" style="margin-top:8px;">';
+    result.unconfiguredCustomers.forEach(c=>{ html += `${escapeHtml(c.name)}（${c.itemCount} 項商品）<br>`; });
+    html += '</div></div>';
+  }
+
+  area.innerHTML = html;
+  document.getElementById('exportReportBtn').addEventListener('click', ()=> exportReport(result));
+  area.querySelectorAll('.add-unmatched-btn').forEach(btn=>{
+    btn.addEventListener('click', ()=> addUnmatchedToConfig(result.configuredResults[+btn.dataset.ri]));
+  });
+}
+
+function addUnmatchedToConfig(r){
+  const rows = config.customers[r.customer];
+  const existing = new Set(rows.map(x=> normSku(x.sku)));
+  let added = 0;
+  r.unmatchedGroups.forEach(g=>{
+    if(existing.has(g.base)) return; // 已有這列（只是數字沒填齊），不重複新增
+    rows.push({sku:g.base, name:g.name, method:null, perBox:null, boxesPerPallet:null, divisor:null});
+    existing.add(g.base);
+    added++;
+  });
+  saveConfig(config);
+  switchTab('config');
+  customerSelect.value = r.customer;
+  refreshCustomerSelect(r.customer, false);
+  currentFilter = 'unset';
+  renderSkuTable();
+  document.getElementById('skuTableCard').scrollIntoView({block:'start'});
+  showToast(`已加入 ${added} 項商品，請在下方逐列選擇計算方式（可直接選範本）`);
+}
+
+function exportReport(result){
+  const wb = XLSX.utils.book_new();
+
+  const summaryData = [['客戶','依手上庫存所需棧板','手上庫存精確值','依可售庫存所需棧板','可售庫存精確值','還需設定商品數']];
+  result.configuredResults.forEach(r=>{
+    summaryData.push([r.customer, r.palletsOnHand, r.sumOnHand, r.palletsSellable, r.sumSellable, r.unmatchedGroups.length]);
+  });
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(summaryData), '彙總');
+
+  const detailData = [['客戶','SKU','商品名稱','計算方式','沿用正品SKU','手上庫存','可售庫存','件/箱','箱/棧板','均數','佔棧板比例(手上)','佔棧板比例(可售)']];
+  result.configuredResults.forEach(r=>{
+    r.matched.forEach(m=>{
+      const methodLabel = m.method==='divisor' ? '均數法' : '箱堆疊法';
+      detailData.push([r.customer, m.sku, m.name, methodLabel, m.inheritedFrom, m.onHand, m.sellable, m.perBox!=null?m.perBox:'', m.boxesPerPallet!=null?m.boxesPerPallet:'', m.divisor!=null?m.divisor:'', round6(m.fracOnHand), round6(m.fracSellable)]);
+    });
+  });
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(detailData), '明細');
+
+  const unmatchedData = [['客戶','SKU','商品名稱','正品SKU（設定這個即可）','手上庫存','可售庫存']];
+  result.configuredResults.forEach(r=>{
+    r.unmatched.forEach(u=>{ unmatchedData.push([r.customer, u.sku, u.name, u.base, u.onHand, u.sellable]); });
+  });
+  result.unconfiguredCustomers.forEach(c=>{
+    unmatchedData.push([c.name, '(整個客戶尚未設定)', '', '', '', c.itemCount + ' 項商品']);
+  });
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(unmatchedData), '未設定商品');
+
+  XLSX.writeFile(wb, `佔倉空間計算報表_${dateStr()}.xlsx`);
+}
+
+// ===================== Init =====================
+renderTemplateTable();
+renderPrefixUi();
+refreshCustomerSelect();
+</script>
+</body>
+</html>
